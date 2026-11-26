@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.exe
+*.zip
+*.7z
+*.asar
+__pycache__/
+build/PDFPassword/
+pdf-tool/tests/out*/
+pdf-tool/tests/*.pdf
