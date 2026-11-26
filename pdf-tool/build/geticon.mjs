@@ -1,0 +1,13 @@
+import * as ResEdit from 'resedit';
+import * as PELibrary from 'pe-library';
+import { readFileSync, writeFileSync } from 'fs';
+const [f,out]=process.argv.slice(2);
+const exe=PELibrary.NtExecutable.from(readFileSync(f),{ignoreCert:true});
+const res=PELibrary.NtExecutableResource.from(exe);
+const g=ResEdit.Resource.IconGroupEntry.fromEntries(res.entries)[0];
+const imgs=g.icons.map(ic=>{const e=res.entries.find(x=>x.type===3&&x.id===ic.iconID&&x.lang===g.lang);return {ic,bin:Buffer.from(e.bin)};});
+const n=imgs.length;const head=Buffer.alloc(6+16*n);head.writeUInt16LE(0,0);head.writeUInt16LE(1,2);head.writeUInt16LE(n,4);
+let off=6+16*n;const parts=[head];
+imgs.forEach(({ic,bin},i)=>{const o=6+16*i;head.writeUInt8(ic.width&0xff,o);head.writeUInt8(ic.height&0xff,o+1);head.writeUInt8(ic.colorCount||0,o+2);head.writeUInt8(0,o+3);
+head.writeUInt16LE(ic.planes,o+4);head.writeUInt16LE(ic.bitCount,o+6);head.writeUInt32LE(bin.length,o+8);head.writeUInt32LE(off,o+12);off+=bin.length;parts.push(bin);});
+writeFileSync(out,Buffer.concat(parts));console.log('ico 추출:',n,'개 크기',imgs.map(x=>(x.ic.width||256)+'px').join(','));
