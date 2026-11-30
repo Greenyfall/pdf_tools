@@ -1,7 +1,7 @@
 {
   "name": "pdf-tool",
-  "version": "1.0.10",
-  "description": "PDF 도구 - 이미지 변환·서식 분류·암호 설정·해제 (오프라인)",
+  "version": "1.0.13",
+  "description": "PDF 도구 - 미리보기·이미지 변환·서식 분류·암호 설정·해제·PDF 병합 (오프라인)",
   "main": "src/main.js",
   "author": "푸른가을",
   "license": "ISC",
