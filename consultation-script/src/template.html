@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상담내용 자동스크립트 제작기 — 사회보장급여 서식 OCR · 서식 이미지 저장</title>
+<style>
+/*__STYLES__*/
+</style>
+</head>
+<body>
+<header>
+  <h1>상담내용 자동스크립트 제작기</h1>
+  <span class="sub">서식 자동 분류 · 서식 이미지 저장 · 신청서(1·2쪽)·임대차·소득·재산 OCR → 상담일지 생성 (오프라인)</span>
+  <div class="menu">
+    <button id="btnOpenImgSave">🖼 서식 이미지 저장</button>
+    <button id="btnOpenTpl">📝 템플릿 편집</button>
+    <button id="btnResetAll" title="불러온 파일과 추출 데이터를 모두 초기화합니다">초기화</button>
+  </div>
+</header>
+
+<main>
+  <!-- 1단계: PDF 불러오기 및 서식 자동 분류 -->
+  <section class="card" id="secUpload">
+    <h2>
+      <span class="num">1</span>PDF 불러오기 · 서식 자동 분류
+      <span class="hint">스캔한 사회보장급여 서류(신청서 1·2쪽, 임대차계약서, 근로소득신고서, 소득재산신고서 등)를 자동 분류합니다.</span>
+    </h2>
+    <div class="drop" id="drop">
+      <b>PDF 파일을 여기에 끌어다 놓거나 눌러서 선택</b><br>
+      <span class="small">여러 PDF를 한꺼번에 넣을 수 있습니다 · 암호 걸린 PDF도 열 수 있습니다 · 파일은 PC 밖으로 전송되지 않습니다</span>
+    </div>
+    <input type="file" id="pdfInput" accept="application/pdf,.pdf" multiple hidden>
+    <div class="files" id="fileChips"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="btnRunAll" disabled>🔍 서식 분류 · OCR 자동 분석 실행</button>
+      <button id="btnReExtract" disabled>📄 현재 지정된 쪽으로 OCR 다시 추출</button>
+      <button id="btnOpenImgSave2" disabled>🖼 분류된 서식 이미지로 저장</button>
+      <span class="small" id="refInfo"></span>
+    </div>
+    <div class="status" id="loadStatus"></div>
+    <div class="bar" id="bar"><i></i></div>
+
+    <div id="clsArea" style="display:none">
+      <div class="cls-wrap">
+        <table id="clsTbl">
+          <thead>
+            <tr>
+              <th style="width:54px">미리보기</th>
+              <th>파일 · 쪽</th>
+              <th>자동 분류 서식</th>
+              <th style="width:76px">일치도</th>
+              <th style="width:220px">분석 역할 지정</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="small" style="margin-top:6px">
+        ※ 자동 분류가 다른 경우 오른쪽 「분석 역할 지정」에서 서식 역할을 직접 바꾼 뒤 「OCR 다시 추출」을 누르세요. 분류된 전체 서식은 「🖼 분류된 서식 이미지로 저장」으로 바로 저장할 수 있습니다.
+      </div>
+    </div>
+  </section>
+
+  <!-- 2단계: OCR 결과 확인 및 수정 -->
+  <section class="card" id="secReview">
+    <h2>
+      <span class="num">2</span>추출 결과 확인 · 수동 입력/수정
+      <span class="hint">원본 스캔 이미지를 보면서 신청인·가구구성·가족사항, 급여 체크, 주거(보증금/월세), 소득, 재산을 확인·수정할 수 있습니다.</span>
+    </h2>
+
+    <div class="benefit-banner" id="benefitBanner">
+      <span class="ttl">신청 급여 구분:</span>
+      <span class="cat-pill empty">분석 전 — PDF를 불러오거나 아래에서 직접 선택하세요</span>
+    </div>
+
+    <div class="split">
+      <!-- 왼쪽: 원본 스캔 미리보기 + 오버레이 -->
+      <div class="preview-box">
+        <div class="preview-bar">
+          <div class="tabs-sm" id="pvTabs">
+            <button data-pv="p1" class="on">신청서 1쪽</button>
+            <button data-pv="p2">신청서 2쪽</button>
+            <button data-pv="lease">임대차</button>
+            <button data-pv="work_income">근로소득</button>
+            <button data-pv="income_asset">소득재산</button>
+          </div>
+          <label class="small" style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;cursor:pointer">
+            <input type="checkbox" id="chkOverlay" checked> 인식 영역 표시
+          </label>
+          <button class="small" id="btnZoomOut" title="축소">－</button>
+          <span class="small" id="zoomLbl">100%</span>
+          <button class="small" id="btnZoomIn" title="확대">＋</button>
+        </div>
+        <div class="preview-stage" id="pvStage">
+          <div class="preview-empty" id="pvEmpty">PDF를 분석하면 여기에 서식별 원본 스캔 이미지가 표시됩니다.</div>
+          <div class="preview-canvas-wrap" id="pvWrap" style="display:none">
+            <img id="pvImg" alt="서식 미리보기">
+            <div class="ov-layer" id="ovLayer"></div>
+          </div>
+        </div>
+        <div class="small" style="padding:6px 10px;background:#f6f7f9;border-top:1px solid var(--line)" id="pvCaption">
+          신청서 2쪽 미리보기에서는 초록/주황 네모를 눌러 체크 상태를 바로 바꿀 수 있습니다.
+        </div>
+      </div>
+
+      <!-- 오른쪽: 구조화 편집 패널 -->
+      <div>
+        <div class="ed-tabs" id="edTabs">
+          <button data-ed="p1" class="on">1. 신청인·가족</button>
+          <button data-ed="p2">급여 체크(2쪽)</button>
+          <button data-ed="lease">2. 주거사항</button>
+          <button data-ed="income">3. 소득사항</button>
+          <button data-ed="asset">4. 재산사항</button>
+        </div>
+
+        <!-- 탭 1: 신청서 1쪽 (신청인 + 가구구성 + 가족사항) -->
+        <div class="ed-pane on" id="edP1">
+          <div class="sub-hd" style="margin-top:0">
+            <span>신청인 정보</span>
+            <span class="small" id="p1Meta"></span>
+          </div>
+          <div class="form-grid">
+            <div class="fg"><label>성명</label><input type="text" id="appName" placeholder="예: 홍길동"></div>
+            <div class="fg"><label>주민등록번호</label><input type="text" id="appRrn" placeholder="예: 600115-1234567"></div>
+            <div class="fg"><label>세대주와의 관계</label><input type="text" id="appRel" placeholder="예: 본인"></div>
+            <div class="fg"><label>휴대전화</label><input type="text" id="appMobile" placeholder="예: 010-1234-5678"></div>
+            <div class="fg"><label>전화번호</label><input type="text" id="appTel" placeholder="예: 02-123-4567"></div>
+            <div class="fg"><label>배우자 관계</label>
+              <select id="appSpouse">
+                <option value="">— 미체크 —</option>
+                <option value="법률혼">법률혼</option>
+                <option value="사실혼">사실혼</option>
+                <option value="사실상 이혼">사실상 이혼</option>
+              </select>
+            </div>
+            <div class="fg full">
+              <label>가구구성 <span class="small">(자동 추정 · 직접 입력 가능)</span></label>
+              <input type="text" id="appHouseholdType" list="householdTypeList" placeholder="예: 1인 단독가구, 2인 부부가구, 3인 가구 (부부+자녀), 한부모가구, 조손가구 등">
+              <datalist id="householdTypeList">
+                <option value="1인 단독가구"></option>
+                <option value="1인 독거노인가구"></option>
+                <option value="2인 부부가구"></option>
+                <option value="부부+자녀가구"></option>
+                <option value="한부모가구"></option>
+                <option value="조손가구"></option>
+                <option value="다자녀가구"></option>
+                <option value="장애인가구"></option>
+              </datalist>
+            </div>
+            <div class="fg full"><label>주민등록상 주소</label><input type="text" id="appAddr" placeholder="주소 입력"></div>
+            <div class="fg full"><label>실거주지 주소 (다른 경우)</label><input type="text" id="appActualAddr" placeholder="주민등록상 주소와 다를 때만 기재"></div>
+          </div>
+
+          <div class="sub-hd">
+            <span>가족사항 <span class="small" id="famSummary"></span></span>
+            <button class="small" id="btnAddFam">＋ 가구원 추가</button>
+          </div>
+          <div class="fam-wrap">
+            <table id="famTbl">
+              <thead>
+                <tr>
+                  <th style="width:74px">관계</th>
+                  <th style="width:72px">성명</th>
+                  <th style="width:124px">주민등록번호</th>
+                  <th style="width:64px">동거여부</th>
+                  <th style="width:78px">건강·장애</th>
+                  <th style="width:72px">직업</th>
+                  <th style="width:76px">직장명</th>
+                  <th style="width:100px">전화번호</th>
+                  <th style="width:28px"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 탭 2: 신청서 2쪽 (급여 체크 구분) -->
+        <div class="ed-pane" id="edP2">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <span class="small" id="p2Meta">체크박스를 확인·수정하면 신청 구분과 상담 스크립트가 즉시 반영됩니다.</span>
+            <button class="small" id="btnClearChecks">체크 모두 해제</button>
+          </div>
+          <div id="p2CheckGroups"></div>
+        </div>
+
+        <!-- 탭 3: 2. 주거사항 (보증금/월세 + 임대차 주소지) -->
+        <div class="ed-pane" id="edLease">
+          <div class="sub-hd" style="margin-top:0">
+            <span>2. 주거사항 (임대차계약서 · 사용대차)</span>
+            <span class="small" id="leaseMeta"></span>
+          </div>
+          <div class="form-grid">
+            <div class="fg"><label>보증금 (원) <span id="depositPreview" class="small"></span></label><input type="text" id="leaseDeposit" placeholder="예: 39,380,000 또는 500만원"></div>
+            <div class="fg"><label>월세 / 월임대료 (원) <span id="rentPreview" class="small"></span></label><input type="text" id="leaseRent" placeholder="예: 80,080 또는 35만원"></div>
+            <div class="fg full"><label>임대차 주소지 (상담일지 보증금/월세 아랫줄에 표시)</label><input type="text" id="leaseAddr" placeholder="임대차계약서 기재 소재지"></div>
+            <div class="fg"><label>주거형태 구분</label>
+              <input type="text" id="leaseCategory" list="housingCatList" placeholder="예: 공공임대(영구임대주택), 임차(월세), 임차(전세)">
+              <datalist id="housingCatList">
+                <option value="임차(월세)"></option>
+                <option value="임차(전세)"></option>
+                <option value="공공임대(영구임대주택)"></option>
+                <option value="공공임대(국민임대주택)"></option>
+                <option value="공공임대(행복주택)"></option>
+                <option value="사용대차(무상거주)"></option>
+                <option value="자가"></option>
+              </datalist>
+            </div>
+            <div class="fg"><label>임대차 계약기간 (참고)</label><input type="text" id="leasePeriod" placeholder="예: 2024.12.04 ~ 2026.11.30"></div>
+            <div class="fg"><label>확인 서류 유형</label><input type="text" id="leaseDocType" placeholder="예: 공공임대 표준임대차계약서 / 일반 임대차계약서"></div>
+            <div class="fg"><label>기본/전환 참고 (보증금·임대료)</label><input type="text" id="leaseConvInfo" readonly placeholder="공공임대 전환 내역 자동 표시" style="background:#f7f8fa;color:var(--sub)"></div>
+          </div>
+          <details style="margin-top:10px">
+            <summary class="small" style="cursor:pointer;font-weight:600">임대차계약서 OCR 원문 보기</summary>
+            <textarea id="leaseRawText" rows="5" style="width:100%;margin-top:6px;font-size:12px" readonly placeholder="임대차계약서 분석 시 OCR 원문이 여기에 표시됩니다."></textarea>
+          </details>
+        </div>
+
+        <!-- 탭 4: 3. 소득사항 (가구원별 소득액 — 근로소득신고서 / 소득재산신고서 / 수동입력) -->
+        <div class="ed-pane" id="edIncome">
+          <div class="sub-hd" style="margin-top:0">
+            <span>3. 가구원별 소득사항 <span class="sum-pill" id="incTotalBadge">합계 0원</span></span>
+            <div class="row" style="gap:6px">
+              <button class="small" id="btnIncFromFam" title="1쪽 신청인·가족사항 이름으로 빈 소득 행을 채웁니다">가족사항 불러오기</button>
+              <button class="small primary" id="btnAddInc">＋ 소득 항목 추가</button>
+            </div>
+          </div>
+          <div class="small" id="incomeMeta" style="margin-bottom:8px">근로활동 및 소득신고서 또는 소득재산신고서를 넣으면 자동 인식되며, 직접 추가·수정할 수 있습니다.</div>
+          <datalist id="incomeCatList">
+            <option value="상시근로"></option>
+            <option value="일용근로"></option>
+            <option value="월급제(근로소득)"></option>
+            <option value="일당제(일용근로)"></option>
+            <option value="자영업(사업소득)"></option>
+            <option value="농업소득"></option>
+            <option value="임대소득"></option>
+            <option value="이자소득"></option>
+            <option value="연금소득"></option>
+            <option value="사적이전소득"></option>
+            <option value="공적이전소득"></option>
+            <option value="기타소득"></option>
+          </datalist>
+          <div class="tbl-edit-wrap">
+            <table id="incTbl">
+              <thead>
+                <tr>
+                  <th style="width:86px">가구원 성명</th>
+                  <th style="width:128px">소득 구분</th>
+                  <th style="width:120px">월 소득액(원)</th>
+                  <th>비고 (근무처·산출근거)</th>
+                  <th style="width:106px">출처</th>
+                  <th style="width:28px"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 탭 5: 4. 재산사항 (소득재산신고서 참고 + 수동입력) -->
+        <div class="ed-pane" id="edAsset">
+          <div class="sub-hd" style="margin-top:0">
+            <span>4. 재산사항 (재산 · 부채)</span>
+            <div class="row" style="gap:6px">
+              <button class="small primary" id="btnAddAsset">＋ 재산 추가</button>
+              <button class="small" id="btnAddDebt">＋ 부채 추가</button>
+            </div>
+          </div>
+          <div class="small" id="assetMeta" style="margin-bottom:8px">소득재산신고서에 기록된 재산·부채를 자동 참고하며, 서류가 없거나 누락된 항목은 수동 입력할 수 있습니다.</div>
+          <datalist id="assetCatList">
+            <option value="건축물(주택·건물)"></option>
+            <option value="토지"></option>
+            <option value="자동차"></option>
+            <option value="전·월세보증금"></option>
+            <option value="상가보증금"></option>
+            <option value="금융재산"></option>
+            <option value="분양권"></option>
+            <option value="조합원 입주권"></option>
+            <option value="회원권"></option>
+            <option value="기타 산정 재산"></option>
+            <option value="금융기관 대출금"></option>
+            <option value="금융기관외 대출금"></option>
+            <option value="임대보증금(부채)"></option>
+            <option value="개인간 부채"></option>
+          </datalist>
+          <div class="tbl-edit-wrap">
+            <table id="astTbl">
+              <thead>
+                <tr>
+                  <th style="width:68px">유형</th>
+                  <th style="width:136px">항목</th>
+                  <th>세부내용 (차량명·소재 등)</th>
+                  <th style="width:124px">금액(원)</th>
+                  <th style="width:94px">출처</th>
+                  <th style="width:28px"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3단계: 상담내용 자동 스크립트 -->
+  <section class="card" id="secScript">
+    <h2>
+      <span class="num">3</span>상담내용 자동 스크립트
+      <span class="hint">1. 신청인·가구현황 · 2. 주거사항 · 3. 소득사항 · 4. 재산사항으로 표준 상담일지를 자동 생성합니다.</span>
+    </h2>
+
+    <div class="no-print">
+      <div class="row">
+        <div class="field">
+          <label>스크립트 형식</label>
+          <div class="seg" id="styleSeg">
+            <button data-v="standard" class="on">표준 상담일지형</button>
+            <button data-v="brief">간략 요약형</button>
+            <button data-v="narrative">상세 서술형</button>
+            <button data-v="custom">사용자 템플릿</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>주민번호 표기</label>
+          <select id="rrnMode">
+            <option value="mask" selected>앞 7자리만 표기 (권장)</option>
+            <option value="birth">생년월일·만 나이만</option>
+            <option value="full">전체 표시</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>금액 표기</label>
+          <select id="moneyMode">
+            <option value="both" selected>원 + 만원 병기</option>
+            <option value="won">원 단위만</option>
+            <option value="man">만원 단위</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>상담일자</label>
+          <input type="date" id="consultDate">
+        </div>
+        <div class="field">
+          <label>담당자</label>
+          <input type="text" id="officerName" placeholder="선택 입력" size="10">
+        </div>
+      </div>
+
+      <div style="margin-top:10px">
+        <label class="lbl" for="consultMemo"><b>추가 상담 메모 (선택)</b> — 입력한 경우에만 상담일지 하단에 추가됩니다</label>
+        <textarea id="consultMemo" class="memo-box" rows="2" placeholder="예) 최근 실직으로 생계 곤란 호소. 통장 사본 추후 보완 예정."></textarea>
+      </div>
+
+      <div class="lock-note" id="lockNote">
+        <span>⚠ 스크립트를 직접 수정한 상태입니다. 위 항목 수정 시 자동 덮어쓰기를 방지하고 있습니다.</span>
+        <button class="small" id="btnUnlockAuto" style="margin-left:auto">자동 생성으로 다시 반영</button>
+      </div>
+    </div>
+
+    <textarea id="scriptOut" spellcheck="false"></textarea>
+
+    <div class="row no-print" style="margin-top:12px">
+      <button class="ok" id="btnCopy">📋 클립보드에 복사</button>
+      <button class="primary" id="btnSaveTxt">💾 텍스트(.txt) 저장</button>
+      <button id="btnSaveMd">📄 마크다운(.md) 저장</button>
+      <button id="btnPrint">🖨 인쇄</button>
+      <span class="small" id="charCount" style="margin-left:auto"></span>
+    </div>
+  </section>
+
+  <footer>파일은 이 컴퓨터 밖으로 전송되지 않습니다 · 오프라인 전용 · 제작 푸른가을<div class="ver">버전 1.1.0 · 2026-12-16</div></footer>
+</main>
+
+<!-- 서식 자동분류 이미지 저장 팝업 -->
+<div class="modal" id="imgModal">
+  <div class="dialog img-dlg">
+    <div class="hd"><h3>🖼 서식 자동 분류 이미지 저장</h3><button id="imgClose" title="닫기 (Esc)">×</button></div>
+    <div class="bd">
+      <div class="small">1단계에서 서식 자동 분류된 PDF 각 쪽을 서식 이름의 이미지(JPG/PNG)로 저장합니다. 여러 장짜리 서식은 「서식이름+쪽번호」로 저장됩니다.</div>
+      <div class="row" style="margin-top:10px">
+        <div class="field"><label>저장 형식</label><div class="seg" id="imgFmtSeg"><button data-v="jpg" class="on">JPG</button><button data-v="png">PNG</button></div></div>
+        <div class="field"><label>해상도</label><select id="imgDpi"><option value="150">150 DPI</option><option value="200">200 DPI</option><option value="300" selected>300 DPI</option></select></div>
+        <div class="field" id="imgQualField"><label>JPG 품질</label><select id="imgQual"><option value="0.8">보통</option><option value="0.9" selected>높음</option><option value="0.97">최고</option></select></div>
+        <div class="field">
+          <label>파일명 뒷말</label>
+          <input type="text" id="imgSuffix" placeholder="예: _홍길동" size="11">
+          <button class="small" id="btnUseAppNameSuffix" title="추출된 신청인 성명을 뒷말로 넣습니다">신청인 성명</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="field">
+          <label>저장 폴더</label>
+          <span class="folder-box" id="imgFolderName">선택 안 함</span>
+          <button class="small" id="btnPickImgFolder">폴더 선택</button>
+          <button class="small" id="btnOpenImgFolder" style="display:none">폴더 열기</button>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <button class="small" id="btnImgSelAll">모두 선택</button>
+          <button class="small" id="btnImgSelNone">모두 해제</button>
+        </div>
+      </div>
+
+      <div class="img-wrap">
+        <table id="imgTbl">
+          <thead>
+            <tr>
+              <th style="width:36px">선택</th>
+              <th style="width:52px">쪽</th>
+              <th style="width:170px">원본 파일</th>
+              <th>저장 파일명 (수정 가능)</th>
+              <th style="width:210px">최종 파일명</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="bar" id="imgBar"><i></i></div>
+      <div class="status" id="imgStatus"></div>
+    </div>
+    <div class="ft">
+      <button id="imgCancel" style="margin-right:auto">닫기</button>
+      <button id="btnImgZip">📦 ZIP으로 내려받기</button>
+      <button class="primary" id="btnImgSaveFolder">💾 폴더에 이미지로 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 암호 걸린 PDF 입력 팝업 -->
+<div class="modal" id="opwModal">
+  <div class="dialog" style="width:min(420px,94vw)">
+    <div class="hd"><h3>🔑 암호가 걸린 PDF</h3><button id="opwClose" title="건너뛰기">×</button></div>
+    <div class="bd">
+      <div class="small" id="opwText"></div>
+      <input type="password" id="opwInput" autocomplete="off" placeholder="PDF 암호를 입력하세요." style="width:100%;margin-top:10px">
+      <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="opwShow"> 암호 보이기</label>
+      <div class="msg-err" id="opwMsg"></div>
+    </div>
+    <div class="ft">
+      <button id="opwSkipAll" style="margin-right:auto">모두 건너뛰기</button>
+      <button id="opwSkip">건너뛰기</button>
+      <button class="primary" id="opwOk">열기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 사용자 정의 템플릿 편집 팝업 -->
+<div class="modal" id="tplModal">
+  <div class="dialog" style="width:min(700px,94vw)">
+    <div class="hd"><h3>📝 사용자 정의 상담 스크립트 템플릿</h3><button id="tplClose" title="닫기">×</button></div>
+    <div class="bd">
+      <div class="small" style="margin-bottom:8px">
+        사용 가능한 변수:
+        <code>{{상담일자}}</code> <code>{{담당자}}</code> <code>{{신청구분}}</code> <code>{{신청인요약}}</code>
+        <code>{{신청인성명}}</code> <code>{{신청인주민번호}}</code> <code>{{신청인연락처}}</code> <code>{{신청인주소}}</code>
+        <code>{{가구원수}}</code> <code>{{가구구성}}</code> <code>{{가구현황}}</code>
+        <code>{{보증금}}</code> <code>{{월세}}</code> <code>{{임대차주소지}}</code> <code>{{주거현황}}</code>
+        <code>{{소득사항}}</code> <code>{{재산사항}}</code> <code>{{특이사항}}</code>
+      </div>
+      <textarea id="tplEdit" rows="15" style="width:100%;font-family:Consolas,'맑은 고딕',monospace;font-size:13px"></textarea>
+    </div>
+    <div class="ft">
+      <button id="tplDefault" style="margin-right:auto">기본 템플릿 복원</button>
+      <button id="tplCancel">취소</button>
+      <button class="primary" id="tplSave">저장 후 적용</button>
+    </div>
+  </div>
+</div>
+
+<div id="viewer"><img alt="확대 보기"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/*__EMBEDDED_LIBS__*/
+</script>
+<script>
+/*__APP_SCRIPTS__*/
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld("native",{
   pickFolder:d=>ipcRenderer.invoke("pickFolder",d),
   openPdf:d=>ipcRenderer.invoke("openPdf",d),
   openPdfs:d=>ipcRenderer.invoke("openPdfs",d),
+  openImages:d=>ipcRenderer.invoke("openImages",d),
   saveDialog:d=>ipcRenderer.invoke("saveDialog",d),
   exists:p=>ipcRenderer.invoke("exists",p),
   readFile:p=>ipcRenderer.invoke("readFile",p),

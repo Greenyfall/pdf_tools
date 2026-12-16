@@ -1,8 +1,8 @@
 {
   "name": "pdf-tool-build",
   "private": true,
-  "version": "1.0.14",
-  "description": "PDF 도구 - 미리보기·이미지 변환·서식 분류·암호 설정·해제·PDF 병합 (오프라인)",
+  "version": "1.0.15",
+  "description": "PDF 도구 - 미리보기·이미지 변환·서식 분류·암호 설정·해제·PDF 병합·이미지→PDF (오프라인)",
   "author": "푸른가을",
   "productName": "PDF 도구",
   "devDependencies": {
