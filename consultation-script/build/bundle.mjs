@@ -12,6 +12,7 @@ const REPO_ROOT = path.resolve(TOOL_ROOT, "..");
 const PDF_TOOL_HTML = path.join(REPO_ROOT, "pdf-tool", "app", "src", "index.html");
 const SRC_DIR = path.join(TOOL_ROOT, "src");
 const OUT_HTML = path.join(TOOL_ROOT, "app", "src", "index.html");
+const OUT_LIBS = path.join(TOOL_ROOT, "app", "src", "libs");
 
 const NEEDED_CONSTS = [
   "PDFJS_B64",
@@ -32,7 +33,8 @@ function extractEmbeddedLibs(htmlPath) {
     for (const name of NEEDED_CONSTS) {
       if (found[name]) continue;
       if (line.startsWith(`const ${name}=`)) {
-        found[name] = line;
+        const m = line.match(new RegExp(`^const ${name}=([\\s\\S]*);$`));
+        found[name] = m ? m[1] : line;
       }
     }
   }
@@ -40,8 +42,42 @@ function extractEmbeddedLibs(htmlPath) {
   if (missing.length) {
     throw new Error(`pdf-tool/app/src/index.html에서 다음 내장 리소스를 찾지 못했습니다: ${missing.join(", ")}`);
   }
-  const expose = NEEDED_CONSTS.map((k) => `window.${k}=${k};`).join("");
-  return NEEDED_CONSTS.map((k) => found[k]).join("\n") + "\n" + expose;
+  return found;
+}
+
+function unquoteJsonStr(expr) {
+  return JSON.parse(expr);
+}
+
+function writeSeparatedLibs(found) {
+  fs.mkdirSync(OUT_LIBS, { recursive: true });
+  const decode = (k) => Buffer.from(unquoteJsonStr(found[k]), "base64");
+
+  const files = [
+    ["pdf.min.js", decode("PDFJS_B64")],
+    ["pdf.worker.min.js", decode("WORKER_B64")],
+    ["zip.min.js", decode("ZIPJS_B64")],
+    ["tesseract.min.js", decode("TESS_B64")],
+    [
+      "tesseract-worker.js",
+      Buffer.concat([
+        decode("TESSCORE_B64"),
+        Buffer.from("\n;self.TesseractCore=TesseractCore;\n", "utf8"),
+        decode("TESSWORKER_B64"),
+      ]),
+    ],
+    // file:// 환경에서도 CORS 없이 지연 로드할 수 있도록 JS 래퍼로 저장
+    ["kor.traineddata.js", Buffer.from(`window.KOR_B64=${found.KOR_B64};\n`, "utf8")],
+    ["builtin-forms.js", Buffer.from(`window.BUILTIN_FORMS=${found.BUILTIN_FORMS};\n`, "utf8")],
+  ];
+
+  let totalBytes = 0;
+  for (const [name, buf] of files) {
+    const outPath = path.join(OUT_LIBS, name);
+    fs.writeFileSync(outPath, buf);
+    totalBytes += buf.length;
+  }
+  return { count: files.length, totalMB: (totalBytes / 1024 / 1024).toFixed(2) };
 }
 
 function escapeScriptClose(js) {
@@ -50,7 +86,8 @@ function escapeScriptClose(js) {
 
 function main() {
   const t0 = Date.now();
-  const embeddedLibs = extractEmbeddedLibs(PDF_TOOL_HTML);
+  const found = extractEmbeddedLibs(PDF_TOOL_HTML);
+  const libInfo = writeSeparatedLibs(found);
   const template = fs.readFileSync(path.join(SRC_DIR, "template.html"), "utf8");
   const css = fs.readFileSync(path.join(SRC_DIR, "styles.css"), "utf8");
 
@@ -70,13 +107,12 @@ function main() {
 
   let out = template;
   out = out.replace("/*__STYLES__*/", () => css);
-  out = out.replace("/*__EMBEDDED_LIBS__*/", () => embeddedLibs);
   out = out.replace("/*__APP_SCRIPTS__*/", () => combinedJs);
 
   fs.mkdirSync(path.dirname(OUT_HTML), { recursive: true });
   fs.writeFileSync(OUT_HTML, out, "utf8");
-  const mb = (fs.statSync(OUT_HTML).size / 1024 / 1024).toFixed(2);
-  console.log(`번들 완료: ${OUT_HTML} (${mb} MB, ${Date.now() - t0} ms)`);
+  const kb = (fs.statSync(OUT_HTML).size / 1024).toFixed(1);
+  console.log(`번들 완료: ${OUT_HTML} (${kb} KB) + libs ${libInfo.count}개 (${libInfo.totalMB} MB), ${Date.now() - t0} ms`);
 }
 
 main();

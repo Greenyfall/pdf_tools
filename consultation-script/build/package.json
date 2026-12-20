@@ -1,7 +1,7 @@
 {
   "name": "consultation-script-build",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "상담내용 자동스크립트 제작기 - 사회보장급여 서식 자동분류·OCR·상담일지 스크립트 생성 (오프라인)",
   "author": "푸른가을",
   "productName": "상담내용 자동스크립트 제작기",
@@ -22,6 +22,12 @@
     "win": {
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
           "arch": [
             "x64"
@@ -30,6 +36,16 @@
       ],
       "icon": "icon.ico",
       "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "상담내용 자동스크립트 제작기",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "상담스크립트제작기_설치_v${version}.exe"
     },
     "portable": {
       "artifactName": "상담스크립트제작기.exe"

@@ -13,12 +13,14 @@
     return new TextDecoder().decode(b64ToBytes(b64));
   }
 
-  function loadScriptText(txt) {
+  const loadedScripts = new Set();
+  function loadScriptFile(relUrl) {
+    if (loadedScripts.has(relUrl)) return Promise.resolve();
     return new Promise((res, rej) => {
       const s = document.createElement("script");
-      s.src = URL.createObjectURL(new Blob([txt], { type: "text/javascript" }));
-      s.onload = res;
-      s.onerror = rej;
+      s.src = new URL(relUrl, location.href).href;
+      s.onload = () => { loadedScripts.add(relUrl); res(); };
+      s.onerror = () => rej(new Error(`라이브러리 로드 실패: ${relUrl}`));
       document.head.appendChild(s);
     });
   }
@@ -26,11 +28,12 @@
   let pdfjsLibCache = null;
   async function loadPdfJs() {
     if (pdfjsLibCache) return pdfjsLibCache;
-    await loadScriptText(b64ToText(root.PDFJS_B64));
-    const lib = root.pdfjsLib || root["pdfjs-dist/build/pdf"];
-    lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(
-      new Blob([b64ToText(root.WORKER_B64)], { type: "text/javascript" })
-    );
+    let lib = root.pdfjsLib || root["pdfjs-dist/build/pdf"];
+    if (!lib) {
+      await loadScriptFile("./libs/pdf.min.js");
+      lib = root.pdfjsLib || root["pdfjs-dist/build/pdf"];
+    }
+    lib.GlobalWorkerOptions.workerSrc = new URL("./libs/pdf.worker.min.js", location.href).href;
     pdfjsLibCache = lib;
     return lib;
   }
@@ -38,9 +41,11 @@
   let zipLibLoaded = false;
   async function loadZipLib() {
     if (zipLibLoaded && root.zip) return root.zip;
-    if (!root.ZIPJS_B64) throw new Error("내장 ZIP 라이브러리를 찾을 수 없습니다.");
-    await loadScriptText(b64ToText(root.ZIPJS_B64));
-    if (root.zip && root.zip.configure) root.zip.configure({ useWebWorkers: false });
+    if (!root.zip) {
+      await loadScriptFile("./libs/zip.min.js");
+    }
+    if (!root.zip) throw new Error("ZIP 라이브러리를 불러올 수 없습니다.");
+    if (root.zip.configure) root.zip.configure({ useWebWorkers: false });
     zipLibLoaded = true;
     return root.zip;
   }
@@ -51,17 +56,9 @@
     if (ocrWorker) return ocrWorker;
     if (ocrInit) return ocrInit;
     ocrInit = (async () => {
-      await loadScriptText(b64ToText(root.TESS_B64));
-      const workerPath = URL.createObjectURL(
-        new Blob(
-          [
-            b64ToBytes(root.TESSCORE_B64),
-            "\n;self.TesseractCore=TesseractCore;\n",
-            b64ToBytes(root.TESSWORKER_B64),
-          ],
-          { type: "application/javascript" }
-        )
-      );
+      if (!root.Tesseract) await loadScriptFile("./libs/tesseract.min.js");
+      if (!root.KOR_B64) await loadScriptFile("./libs/kor.traineddata.js");
+      const workerPath = new URL("./libs/tesseract-worker.js", location.href).href;
       const w = await root.Tesseract.createWorker(
         [{ code: "kor", data: b64ToBytes(root.KOR_B64) }],
         1,

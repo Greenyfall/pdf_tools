@@ -1,6 +1,6 @@
 {
   "name": "consultation-script",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "상담내용 자동스크립트 제작기 - 사회보장급여 서식 자동분류·OCR·상담일지 스크립트 생성 (오프라인)",
   "main": "src/main.js",
   "author": "푸른가을",

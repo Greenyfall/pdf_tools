@@ -163,12 +163,23 @@ async function main() {
   const udd2 = path.join(tmpDir, "p2");
   fs.mkdirSync(udd1); fs.mkdirSync(udd2);
 
+  const LIBS_DIR = path.join(TOOL_ROOT, "app", "src", "libs");
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, "http://127.0.0.1");
     if (u.pathname === "/index.html") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       fs.createReadStream(HTML_PATH).pipe(res);
       return;
+    }
+    if (u.pathname.startsWith("/libs/")) {
+      const name = path.basename(decodeURIComponent(u.pathname.slice(6)));
+      const fp = path.join(LIBS_DIR, name);
+      if (fp.startsWith(LIBS_DIR) && fs.existsSync(fp)) {
+        const ct = name.endsWith(".js") ? "application/javascript; charset=utf-8" : "application/octet-stream";
+        res.writeHead(200, { "Content-Type": ct });
+        fs.createReadStream(fp).pipe(res);
+        return;
+      }
     }
     res.writeHead(404); res.end();
   });
