@@ -1807,6 +1807,7 @@ $("#pwRun").onclick=async()=>{
   if(items.some(i=>i.type==="pdf"))await loadPdfLib();
   if(items.some(i=>i.type==="zip"))await loadZipLib();
   const PDFDocument=window.PDFLib?window.PDFLib.PDFDocument:null;
+  const PDFName=window.PDFLib?window.PDFLib.PDFName:null;
   let ok=0,fail=0,lastWhere="",dirs=new Set();
   for(let i=0;i<plan.length;i++){
     const {it,name,target,skip}=plan[i];
@@ -1832,7 +1833,13 @@ $("#pwRun").onclick=async()=>{
         else{
           changed=it.enc===true;
           // 열기 암호 = 수정 권한(소유자) 암호 → 다른 프로그램에서도 같은 암호로 변경·해제 가능
-          doc.encrypt({userPassword:p1,ownerPassword:p1,permissions:{printing:"highResolution",copying:true,modifying:true,annotating:true,fillingForms:true,contentAccessibility:true,documentAssembly:true}});
+          const encOpt={userPassword:p1,ownerPassword:p1,permissions:{printing:"highResolution",copying:true,modifying:true,annotating:true,fillingForms:true,contentAccessibility:true,documentAssembly:true}};
+          try{doc.encrypt(encOpt);}
+          catch(encErr){
+            // 한글(HWP) 등에서 PDF/A로 저장된 문서는 XMP Metadata의 pdfaid 태그 때문에 암호화가 거부됨 → PDF/A 메타데이터를 제거한 뒤 암호화
+            if(/PDF\/A/i.test(encErr&&encErr.message||"")&&PDFName){doc.catalog.delete(PDFName.of("Metadata"));doc.encrypt(encOpt);}
+            else throw encErr;
+          }
           bytes=await doc.save({useObjectStreams:false});
         }
       }
