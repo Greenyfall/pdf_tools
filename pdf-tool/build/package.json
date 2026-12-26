@@ -1,7 +1,7 @@
 {
   "name": "pdf-tool-build",
   "private": true,
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "PDF 도구 - 미리보기·이미지 변환·서식 분류·암호 설정·해제·PDF 병합·이미지→PDF (오프라인)",
   "author": "푸른가을",
   "productName": "PDF 도구",
@@ -22,6 +22,12 @@
     "win": {
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
           "arch": [
             "x64"
@@ -30,6 +36,16 @@
       ],
       "icon": "icon.ico",
       "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "PDF 도구",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "PDF도구_설치_v${version}.exe"
     },
     "portable": {
       "artifactName": "PDF도구.exe"

@@ -311,7 +311,7 @@ async function main() {
         viewerZ: getComputedStyle($("#viewer")).zIndex,
       }))()`);
       check("헤더에 🖼 이미지→PDF 버튼 표시", initInfo.btnVisible && initInfo.btnText.includes("이미지→PDF"), JSON.stringify(initInfo));
-      check("하단 버전 1.0.15 표시", initInfo.footer.includes("버전 1.0.15 · 최종 수정 2026-12-16"), initInfo.footer);
+      check("하단 버전 1.0.16 표시", initInfo.footer.includes("버전 1.0.16 · 최종 수정 2026-12-26"), initInfo.footer);
       check("#viewer z-index가 모달(28)보다 높음", Number(initInfo.viewerZ) >= 35, initInfo.viewerZ);
 
       // 2. 모달 열기/닫기 및 초기 상태
@@ -617,6 +617,7 @@ async function main() {
       const brRes = await evalJs(cdp, sessionId, `(async () => {
         const dl = window.__dlCalls[0];
         const buf = new Uint8Array(await (await fetch(dl.href)).arrayBuffer());
+        await ensurePdfJs();
         const doc = await pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise;
         const pages = doc.numPages;
         doc.destroy();

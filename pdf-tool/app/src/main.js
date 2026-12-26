@@ -30,6 +30,7 @@ ipcMain.handle("openImages",async(e,def)=>{const r=await dialog.showOpenDialog(W
 ipcMain.handle("saveDialog",async(e,def)=>{const r=await dialog.showSaveDialog(W(),{title:"저장할 위치",defaultPath:def||"output.pdf",filters:[{name:"PDF",extensions:["pdf"]}]});return r.canceled?null:r.filePath;});
 ipcMain.handle("exists",(e,p)=>fs.existsSync(p));
 ipcMain.handle("readFile",(e,p)=>new Uint8Array(fs.readFileSync(p)));
+ipcMain.handle("readLib",(e,name)=>new Uint8Array(fs.readFileSync(path.join(__dirname,"libs",path.basename(String(name))))));
 ipcMain.handle("writeFile",async(e,p,data)=>{await fs.promises.mkdir(path.dirname(p),{recursive:true});const tmp=p+".tmp-"+process.pid;await fs.promises.writeFile(tmp,Buffer.from(data));await fs.promises.rename(tmp,p);return true;});
 ipcMain.handle("openPath",(e,p)=>shell.openPath(p));
 ipcMain.on("join",(e,a,b)=>{e.returnValue=path.join(a,b);});

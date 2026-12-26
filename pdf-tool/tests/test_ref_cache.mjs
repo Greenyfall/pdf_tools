@@ -148,6 +148,16 @@ function startServer(origHtmlPath) {
         fs.createReadStream(origHtmlPath).pipe(res);
         return;
       }
+      if (u.pathname.startsWith("/libs/")) {
+        const name = path.basename(decodeURIComponent(u.pathname.slice(6)));
+        const libsDir = path.join(path.dirname(HTML_PATH), "libs");
+        const fp = path.join(libsDir, name);
+        if (fp.startsWith(libsDir) && fs.existsSync(fp)) {
+          res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8" });
+          fs.createReadStream(fp).pipe(res);
+          return;
+        }
+      }
       if (u.pathname.startsWith("/forms/")) {
         const name = path.basename(decodeURIComponent(u.pathname.slice(7)));
         const fp = path.join(FORMS_DIR, name);
@@ -282,6 +292,7 @@ async function main() {
       // 원본 REFS로 31종 47쪽 전체 분류 결과 수집
       const origScores = await evalJs(cdp, sessionId, `(async () => {
         const manifest = ${JSON.stringify(manifest)};
+        if (typeof ensurePdfJs === "function") await ensurePdfJs();
         const out = [];
         for (const entry of manifest) {
           const r = await fetch("/forms/" + encodeURIComponent(entry.file));
@@ -350,6 +361,7 @@ async function main() {
       // 정확도 회귀 검증 (31종 47쪽)
       const newScores = await evalJs(cdp, sessionId, `(async () => {
         const manifest = ${JSON.stringify(manifest)};
+        if (typeof ensurePdfJs === "function") await ensurePdfJs();
         const out = [];
         for (const entry of manifest) {
           const r = await fetch("/forms/" + encodeURIComponent(entry.file));

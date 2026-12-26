@@ -10,6 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TOOL_ROOT = path.resolve(__dirname, "..");
 const REPO_ROOT = path.resolve(TOOL_ROOT, "..");
 const PDF_TOOL_HTML = path.join(REPO_ROOT, "pdf-tool", "app", "src", "index.html");
+const PDF_TOOL_LIBS = path.join(REPO_ROOT, "pdf-tool", "app", "src", "libs");
 const SRC_DIR = path.join(TOOL_ROOT, "src");
 const OUT_HTML = path.join(TOOL_ROOT, "app", "src", "index.html");
 const OUT_LIBS = path.join(TOOL_ROOT, "app", "src", "libs");
@@ -84,10 +85,34 @@ function escapeScriptClose(js) {
   return js.replace(/<\/script/gi, "<\\/script");
 }
 
+const NEEDED_LIB_FILES = [
+  "pdf.min.js",
+  "pdf.worker.min.js",
+  "zip.min.js",
+  "tesseract.min.js",
+  "tesseract-worker.js",
+  "kor.traineddata.js",
+  "builtin-forms.js",
+];
+
+function copyLibsFromPdfTool() {
+  if (!NEEDED_LIB_FILES.every((f) => fs.existsSync(path.join(PDF_TOOL_LIBS, f)))) {
+    return null;
+  }
+  fs.mkdirSync(OUT_LIBS, { recursive: true });
+  let totalBytes = 0;
+  for (const name of NEEDED_LIB_FILES) {
+    const src = path.join(PDF_TOOL_LIBS, name);
+    const dst = path.join(OUT_LIBS, name);
+    fs.copyFileSync(src, dst);
+    totalBytes += fs.statSync(dst).size;
+  }
+  return { count: NEEDED_LIB_FILES.length, totalMB: (totalBytes / 1024 / 1024).toFixed(2) };
+}
+
 function main() {
   const t0 = Date.now();
-  const found = extractEmbeddedLibs(PDF_TOOL_HTML);
-  const libInfo = writeSeparatedLibs(found);
+  const libInfo = copyLibsFromPdfTool() || writeSeparatedLibs(extractEmbeddedLibs(PDF_TOOL_HTML));
   const template = fs.readFileSync(path.join(SRC_DIR, "template.html"), "utf8");
   const css = fs.readFileSync(path.join(SRC_DIR, "styles.css"), "utf8");
 

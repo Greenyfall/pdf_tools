@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("native",{
   saveDialog:d=>ipcRenderer.invoke("saveDialog",d),
   exists:p=>ipcRenderer.invoke("exists",p),
   readFile:p=>ipcRenderer.invoke("readFile",p),
+  readLib:n=>ipcRenderer.invoke("readLib",n),
   writeFile:(p,d)=>ipcRenderer.invoke("writeFile",p,d),
   openPath:p=>ipcRenderer.invoke("openPath",p),
   join:(a,b)=>ipcRenderer.sendSync("join",a,b),
