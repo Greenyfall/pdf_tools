@@ -22,4 +22,8 @@ PDF 미리보기, PDF 병합(순서·쪽 지정·암호 PDF), 이미지→PDF �
 PDF 암호 설정·해제 단독 프로그램(Python + tkinter + pypdf). `build_exe.bat`로 PyInstaller exe를 만듭니다.
 
 ---
+## 라이선스
+- 본 프로젝트의 소스코드는 [MIT License](LICENSE)를 따릅니다.
+- 내장된 오픈소스 라이브러리(PDF.js, @cantoo/pdf-lib, @zip.js/zip.js, Tesseract.js 등)의 저작권 및 라이선스 고지는 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)를 참고하세요.
+
 제작: 푸른가을
