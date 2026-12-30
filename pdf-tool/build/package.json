@@ -7,7 +7,7 @@
   "productName": "PDF 도구",
   "devDependencies": {
     "@electron/asar": "^4.3.4",
-    "electron-builder": "^25.1.8",
+    "electron-builder": "^26.18.0",
     "pe-library": "^1.0.1",
     "resedit": "^2.0.3"
   },
